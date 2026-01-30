@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>إدارة فارما بيتش | الرقابة المالية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        :root { 
+            --bg: #f1f5f9; --primary: #1e3c72; --accent: #2a5298; --white: #ffffff; 
+            --text: #334155; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; 
+            --drainage: #8b5cf6; /* لون خاص لرسوم الصرف */
+            --shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+        /* شاشة الدخول المطورة */
+        #loginOverlay { position: fixed; inset: 0; background: linear-gradient(135deg, var(--primary), var(--accent)); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-box { background: white; padding: 40px 30px; border-radius: 30px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+        .login-logo { width: 100px; height: 100px; background: #f8fafc; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--primary); overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .login-logo img { width: 100%; height: 100%; object-fit: cover; }
+
+        .admin-header { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; padding: 20px; text-align: center; position: sticky; top: 0; z-index: 1000; border-bottom: 4px solid var(--warning); }
+        .admin-nav { background: var(--white); display: flex; overflow-x: auto; padding: 12px; border-bottom: 1px solid #e2e8f0; gap: 8px; position: sticky; top: 80px; z-index: 999; }
+        .nav-btn { padding: 10px 18px; border-radius: 20px; background: #f1f5f9; color: #64748b; font-size: 0.85rem; border: none; cursor: pointer; white-space: nowrap; font-weight: 700; transition: 0.3s; }
+        .nav-btn.active { background: var(--primary); color: white; }
+
+        .main-container { padding: 15px; max-width: 900px; margin: 0 auto; display: none; }
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .active-tab { display: block; }
+
+        .card { background: var(--white); padding: 20px; border-radius: 20px; box-shadow: var(--shadow); margin-bottom: 20px; border: 1px solid #eee; }
+        .stat-card { background: var(--white); padding: 20px; border-radius: 15px; text-align: center; box-shadow: var(--shadow); border-bottom: 4px solid var(--success); flex: 1; }
+        
+        .custom-input { width: 100%; padding: 12px 15px; border-radius: 10px; border: 1px solid #ddd; margin-bottom: 10px; outline: none; transition: 0.3s; }
+        .custom-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30, 60, 114, 0.1); }
+
+        .owner-row { background: white; padding: 15px; border-radius: 15px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; border-right: 6px solid #cbd5e1; }
+        .owner-info { display: flex; justify-content: space-between; align-items: center; }
+        .owner-actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 10px; }
+
+        .btn-pay { padding: 8px 12px; border-radius: 8px; border: none; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+        .has-debt { background: var(--danger); color: white; }
+        .has-drainage { background: var(--drainage); color: white; }
+        .is-paid { background: #e2e8f0; color: #94a3b8; }
+
+        .btn-present { padding: 10px 25px; border-radius: 10px; border: none; font-weight: 800; cursor: pointer; transition: 0.3s; }
+        .btn-present:disabled { background: #cbd5e1; color: #94a3b8; }
+        .btn-present:not(:disabled) { background: var(--success); color: white; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.2); }
+
+        /* ستايل زر التصدير الراقي */
+        .btn-export-luxe { width: 100%; margin-top: 15px; background: #f8fafc; color: var(--primary); border: 2px solid var(--primary); padding: 10px; border-radius: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s; }
+        .btn-export-luxe:hover { background: var(--primary); color: white; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background: #f8fafc; padding: 12px; text-align: right; font-size: 0.8rem; color: var(--primary); white-space:nowrap; }
+        td { padding: 12px; border-bottom: 1px solid #eee; font-size: 0.9rem; white-space:nowrap; }
+
+        .emp-badge { font-size: 0.7rem; background: #eee; padding: 2px 6px; border-radius: 4px; color: #666; display: block; margin-top: 4px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="loginOverlay">
+        <div class="login-box">
+            <div class="login-logo">
+                <img src="https://i.ibb.co/4RX8rz5v/logo.png" alt="Logo">
+            </div>
+            <h2 style="color: var(--primary); margin-bottom: 5px;">قرية فارما بيتش</h2>
+            <p style="margin-bottom: 25px; color: #64748b;">نظام الرقابة  وتسجيل دخول الموظفين</p>
+            <input type="password" id="empPass" class="custom-input" placeholder="أدخل كود الموظف" style="text-align: center; font-size: 1.2rem;">
+            <button class="btn-present" style="width: 100%; padding: 15px;" onclick="adminLogin()">دخول النظام</button>
+        </div>
+    </div>
+
+    <header class="admin-header">
+        <h1>فارما بيتش ريزورت</h1>
+        <p id="currentStaffName">تحميل البيانات...</p>
+    </header>
+
+    <nav class="admin-nav">
+        <button class="nav-btn active" onclick="openTab('att-tab', this)">سجل الحضور</button>
+        <button class="nav-btn" onclick="openTab('det-tab', this)">تفاصيل الحضور</button>
+        <button class="nav-btn" onclick="openTab('vote-tab', this)">إدارة التصويت</button>
+        <button class="nav-btn" onclick="openTab('news-tab', this)">الأخبار</button>
+        <button class="nav-btn" onclick="openTab('budget-tab', this)">الميزانية</button>
+        <button class="nav-btn" onclick="openTab('up-tab', this)">رفع البيانات</button>
+    </nav>
+
+    <main class="main-container" id="mainApp">
+        
+        <section id="att-tab" class="tab-content active-tab">
+            <div style="display:flex; gap:10px; margin-bottom:20px;">
+                <div class="stat-card"><span>إجمالي الملاك</span><h2 id="totalAtt">0</h2></div>
+                <div class="stat-card"><span>حضر الآن</span><h2 id="presentAtt">0</h2></div>
+            </div>
+            <input type="text" class="card" style="width:100%; padding:15px; border-radius:50px; border:2px solid #ddd;" placeholder="بحث بالاسم أو الكود..." onkeyup="filterList(this.value)">
+            <div id="ownersList"></div>
+        </section>
+
+        <section id="det-tab" class="tab-content">
+            <div class="card">
+                <input type="text" class="custom-input" placeholder="بحث في الكشف..." onkeyup="filterDetTable(this.value)">
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>اسم المالك</th><th>الوقت</th><th>الموظف</th></tr>
+                        </thead>
+                        <tbody id="presentTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="vote-tab" class="tab-content">
+            <div class="card">
+                <h3><i class="fa fa-plus-circle"></i> إنشاء تصويت</h3><br>
+                <input type="text" id="vTitle" class="custom-input" placeholder="عنوان التصويت">
+                <textarea id="vDesc" class="custom-input" placeholder="شرح مبسط للتصويت"></textarea>
+                <input type="date" id="vDate" class="custom-input">
+                <button class="btn-present" style="width:100%" onclick="publishVote()">بدء نشر التصويت</button>
+            </div>
+            <div id="pollsList"></div>
+        </section>
+
+        <section id="news-tab" class="tab-content">
+            <div class="card">
+                <h3><i class="fa fa-bullhorn"></i> نشر خبر</h3><br>
+                <input type="text" id="nTitle" class="custom-input" placeholder="عنوان الخبر">
+                <textarea id="nText" class="custom-input" style="height:100px" placeholder="محتوى الخبر"></textarea>
+                <button class="btn-present" style="width:100%" onclick="publishNews()">نشر الخبر للملاك</button>
+            </div>
+        </section>
+
+        <section id="budget-tab" class="tab-content">
+            <div class="card">
+                <h3><i class="fa fa-file-pdf"></i> ميزانية القرية</h3><br>
+                <input type="text" id="bTitle" class="custom-input" placeholder="السنة المالية (مثلاً 2024-2025)">
+                <input type="text" id="bLink" class="custom-input" placeholder="رابط الملف من Google Drive">
+                <button class="btn-present" style="width:100%" onclick="publishBudget()">حفظ الرابط</button>
+            </div>
+        </section>
+
+        <section id="up-tab" class="tab-content">
+            <div class="card" style="text-align:center;">
+                <h3>استيراد بيانات الملاك</h3>
+                <p style="font-size:0.8rem; color:var(--danger); margin:10px 0;">الأعمدة المطلوبة: الاسم، الكود، رسوم 2024، رسوم 2025، رسوم الصرف، المجموعة، الشالية، الدور، الوحدة، المساحة</p>
+                <input type="file" id="xlInput" hidden onchange="handleExcel(event)">
+                <button class="btn-present" style="background:var(--primary); width:100%" onclick="document.getElementById('xlInput').click()">اختر ملف الإكسيل</button>
+                <p id="upStatus" style="margin-top:10px; font-weight:bold;"></p>
+            </div>
+        </section>
+    </main>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection, updateDoc, serverTimestamp, addDoc, query, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = { 
+        apiKey: "AIzaSyCJOoEziFnumj31VWgWZ_VBEFjGhcA9uxc",
+        authDomain: "pharma-e8128.firebaseapp.com",
+        projectId: "pharma-e8128",
+        storageBucket: "pharma-e8128.firebasestorage.app",
+        messagingSenderId: "644201247380",
+        appId: "1:644201247380:web:ae78d6683a9958e1817a81"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const staffDB = {
+      "pharma987987": "ادارة القرية",
+      "15153490": "محمد عبدالعزيز عميرة",
+      "15158462": "علي عادل علي مروان",
+      "15152348": "ميسون محمود علي", "15153645": "منى عبدالله جعوان", "15158093": "مي محمد عبدالواحد", "15157631": "نرمين رضا عيسى" };
+    let activeStaff = "";
+
+    window.adminLogin = () => {
+        const pass = document.getElementById('empPass').value;
+        if(staffDB[pass]) {
+            activeStaff = staffDB[pass];
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            document.getElementById('currentStaffName').innerText = `الموظف: ${activeStaff}`;
+        } else alert("كود الموظف غير صحيح");
+    };
+
+    onSnapshot(collection(db, "owners"), (snap) => {
+        let listHtml = ""; let tableHtml = ""; let pCount = 0; let i = 1;
+        snap.forEach(d => {
+            const data = d.data();
+            const id = d.id;
+            const f24 = Number(data.fees2024 || 0);
+            const f25 = Number(data.fees2025 || 0);
+            const fDrain = Number(data.feesDrainage || 0);
+            const canAttend = (f24 === 0 && f25 === 0);
+
+            if(data.status !== "present") {
+                listHtml += `<div class="owner-row" style="border-right-color: ${canAttend ? 'var(--success)' : 'var(--danger)'}">
+                    <div class="owner-info">
+                        <div><strong>${data.ownerName}</strong><br><small>كود: ${id}</small></div>
+                        <button class="btn-present" ${canAttend ? '' : 'disabled'} onclick="markPresent('${id}')">${canAttend ? 'حضور' : 'عجز مالي'}</button>
+                    </div>
+                    <div class="owner-actions">
+                        <button class="btn-pay ${f24 > 0 ? 'has-debt' : 'is-paid'}" onclick="settleFee('${id}', 'fees2024', ${f24})"> رسوم 2024: ${f24}ج.م </button>
+                        <button class="btn-pay ${f25 > 0 ? 'has-debt' : 'is-paid'}" onclick="settleFee('${id}', 'fees2025', ${f25})">رسوم 2025: ${f25}ج.م </button>
+                        <button class="btn-pay ${fDrain > 0 ? 'has-drainage' : 'is-paid'}" onclick="settleFee('${id}', 'feesDrainage', ${fDrain})">رسوم الصرف: ${fDrain}ج.م  </button>
+                    </div>
+                </div>`;
+            } else {
+                pCount++;
+                const time = data.attendDate ? new Date(data.attendDate.seconds * 1000).toLocaleTimeString('ar-EG') : '---';
+                tableHtml += `<tr><td>${i++}</td><td><b>${data.ownerName}</b></td><td>${time}</td><td><span class="emp-badge">${data.recordedBy || ''}</span></td></tr>`;
+            }
+        });
+        document.getElementById('totalAtt').innerText = snap.size;
+        document.getElementById('presentAtt').innerText = pCount;
+        document.getElementById('ownersList').innerHTML = listHtml;
+        document.getElementById('presentTbody').innerHTML = tableHtml;
+    });
+
+    window.markPresent = async (id) => { 
+        await updateDoc(doc(db, "owners", id), { status: "present", attendDate: serverTimestamp(), recordedBy: activeStaff }); 
+    };
+
+    window.settleFee = async (id, field, amt) => {
+        if(amt > 0 && confirm(`هل تم التأكيد من دفع مبلغ ${amt} ج.م ومراجعة ايصال الدفع ؟`)) await updateDoc(doc(db, "owners", id), { [field]: 0 });
+    };
+
+    window.publishVote = async () => {
+        const title = document.getElementById('vTitle').value;
+        const expiry = document.getElementById('vDate').value;
+        if(!title || !expiry) return alert("أكمل البيانات");
+        await addDoc(collection(db, "polls"), { title, desc: document.getElementById('vDesc').value, expiryDate: expiry, yesCount: 0, noCount: 0, createdAt: serverTimestamp() });
+        alert("تم النشر بنجاح");
+    };
+
+    onSnapshot(query(collection(db, "polls"), orderBy("createdAt", "desc")), (snap) => {
+        let h = "";
+        snap.forEach(d => {
+            const p = d.data();
+            h += `<div class="card">
+                <h4 style="color:var(--primary)">${p.title}</h4>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <div style="flex:1; background:#f0fdf4; padding:10px; border-radius:10px; text-align:center;">نعم: ${p.yesCount}</div>
+                    <div style="flex:1; background:#fef2f2; padding:10px; border-radius:10px; text-align:center;">لا: ${p.noCount}</div>
+                </div>
+                <button class="btn-export-luxe" onclick="exportPoll('${d.id}', '${p.title}')">
+                    <i class="fa fa-file-excel"></i> تحميل سجل المصوتين (Excel)
+                </button>
+            </div>`;
+        });
+        document.getElementById('pollsList').innerHTML = h;
+    });
+
+    window.exportPoll = async (id, title) => {
+        const snap = await getDocs(collection(db, `polls/${id}/responses`));
+        let results = [];
+        snap.forEach(doc => results.push(doc.data()));
+        if(results.length === 0) return alert("لا يوجد أصوات حتى الآن");
+        const ws = XLSX.utils.json_to_sheet(results);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "نتائج");
+        XLSX.writeFile(wb, `نتائج_${title}.xlsx`);
+    };
+
+    window.publishNews = async () => {
+        await addDoc(collection(db, "news"), { title: document.getElementById('nTitle').value, text: document.getElementById('nText').value, createdAt: serverTimestamp() });
+        alert("تم النشر");
+    };
+
+    window.publishBudget = async () => {
+        await setDoc(doc(db, "budget", "current"), { title: document.getElementById('bTitle').value, link: document.getElementById('bLink').value, updatedAt: serverTimestamp() });
+        alert("تم التحديث");
+    };
+
+    window.handleExcel = (e) => {
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+            const workbook = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+            const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { raw: false, defval: "" });
+            document.getElementById('upStatus').innerText = "جاري رفع البيانات...";
+            for(let row of data) {
+                const ownerId = String(row['الكود'] || row['كود المالك'] || '').trim();
+                if(!ownerId) continue;
+                await setDoc(doc(db, "owners", ownerId), { 
+                    ownerName: String(row['الاسم'] || row['اسم المالك'] || ''), 
+                    fees2024: Number(row['رسوم 2024']) || 0, 
+                    fees2025: Number(row['رسوم 2025']) || 0,
+                    feesDrainage: Number(row['رسوم الصرف']) || 0,
+                    group: String(row['المجموعة'] || '').trim(),
+                    chaletNo: String(row['الشالية'] || '').trim(),
+                    floor: String(row['الدور'] || '').trim(),
+                    unitNo: String(row['الوحدة'] || '').trim(),
+                    area: String(row['المساحة'] || '').trim(),
+                    status: "absent" 
+                }, { merge: true });
+            }
+            document.getElementById('upStatus').innerText = "تم الرفع بنجاح ✓";
+        };
+        reader.readAsArrayBuffer(e.target.files[0]);
+    };
+
+    window.openTab = (id, btn) => {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active-tab'));
+        document.getElementById(id).classList.add('active-tab');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    };
+    window.filterList = (v) => {
+        const f = v.toLowerCase();
+        document.querySelectorAll('.owner-row').forEach(r => r.style.display = r.innerText.toLowerCase().includes(f) ? "flex" : "none");
+    };
+    window.filterDetTable = (v) => {
+        const f = v.toLowerCase();
+        document.querySelectorAll('#presentTbody tr').forEach(r => r.style.display = r.innerText.toLowerCase().includes(f) ? "" : "none");
+    };
+</script>
+</body>
+</html>
